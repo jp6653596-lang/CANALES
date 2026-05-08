@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Stream Player</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
+    <!-- Tema Moderno para VideoJS -->
+    <link href="https://unpkg.com/@videojs/themes@1.0.1/dist/city/index.css" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #020617; 
+            color: #f8fafc;
+            overflow: hidden;
+        }
+        .glass-sidebar {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .video-container {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .channel-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid transparent;
+        }
+        .channel-card:hover {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: rgba(59, 130, 246, 0.4);
+            transform: translateX(4px);
+        }
+        .channel-card.active {
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.05) 100%);
+            border-left: 4px solid #3b82f6;
+        }
+        .live-indicator {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        /* Personalización de VideoJS */
+        .video-js.vjs-theme-city { font-size: 14px; width: 100%; height: 100% !important; }
+        .vjs-big-play-button { background-color: rgba(59, 130, 246, 0.8) !important; border: none !important; border-radius: 50% !important; width: 2em !important; height: 2em !important; line-height: 2em !important; margin-top: -1em !important; margin-left: -1em !important; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row h-screen">
+
+    <!-- Sidebar con lista de canales -->
+    <aside class="w-full md:w-80 lg:w-96 glass-sidebar flex flex-col h-full z-20 overflow-hidden">
+        <div class="p-6 border-b border-white/10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="ph ph-broadcast text-2xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">TV EN VIVO</h1>
+                    <p class="text-[10px] text-blue-400 font-semibold uppercase tracking-widest">Streaming HD</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="channelsList" class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+            <!-- Loader Skeleton -->
+            <div class="animate-pulse space-y-4">
+                <div class="h-16 bg-white/5 rounded-2xl"></div>
+                <div class="h-16 bg-white/5 rounded-2xl"></div>
+                <div class="h-16 bg-white/5 rounded-2xl"></div>
+            </div>
+        </div>
+
+        <div class="p-4 bg-black/20 border-t border-white/5 text-[11px] text-slate-500 text-center">
+            &copy; 2024 Premium Player • Conexión Segura
+        </div>
+    </aside>
+
+    <!-- Área Principal del Reproductor -->
+    <main class="flex-1 bg-black flex flex-col relative overflow-hidden">
+        <!-- Header Info (Overlay) -->
+        <div class="absolute top-0 left-0 right-0 p-8 bg-gradient-to-b from-black/90 via-black/40 to-transparent z-10 transition-opacity duration-500 hover:opacity-100">
+            <div class="flex items-center gap-3 mb-2">
+                <span class="bg-red-600 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 live-indicator">
+                    <span class="w-1.5 h-1.5 bg-white rounded-full"></span> EN DIRECTO
+                </span>
+                <span id="currentCategory" class="text-xs text-white/60 font-medium">Categoría General</span>
+            </div>
+            <h2 id="currentTitle" class="text-2xl md:text-4xl font-bold text-white drop-shadow-md">Selecciona un canal para comenzar</h2>
+        </div>
+
+        <!-- Contenedor del Reproductor -->
+        <div class="flex-1 flex items-center justify-center p-0 md:p-4 lg:p-8">
+            <div class="w-full h-full max-w-6xl aspect-video video-container rounded-none md:rounded-3xl overflow-hidden bg-slate-900 flex items-center justify-center">
+                <video id="main-player" class="video-js vjs-big-play-centered vjs-theme-city"></video>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDoAfU--AYNo4Ni3GtnzZU3YVG5kTo75Ro",
+            authDomain: "canales-en-vivo.firebaseapp.com",
+            projectId: "canales-en-vivo",
+            storageBucket: "canales-en-vivo.firebasestorage.app",
+            messagingSenderId: "491686241270",
+            appId: "1:491686241270:web:2f6db6408a99af58aa1dd7",
+            measurementId: "G-TR9ECXNH70"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const channelsCollection = collection(db, 'artifacts', 'canales-en-vivo-global', 'public', 'data', 'channels');
+
+        let player = videojs('main-player', {
+            fluid: true,
+            controls: true,
+            autoplay: false,
+            preload: 'auto'
+        });
+
+        signInAnonymously(auth).then(() => {
+            onSnapshot(channelsCollection, (snapshot) => {
+                const list = document.getElementById('channelsList');
+                list.innerHTML = '';
+                
+                if(snapshot.empty) {
+                    list.innerHTML = '<div class="text-center p-10 text-slate-500"><i class="ph ph-video-camera-slash text-4xl mb-2"></i><p>No hay canales activos</p></div>';
+                    return;
+                }
+
+                snapshot.forEach(doc => {
+                    const ch = doc.data();
+                    const card = document.createElement('div');
+                    card.className = "channel-card group flex items-center p-3 rounded-2xl cursor-pointer bg-white/5";
+                    card.innerHTML = `
+                        <div class="relative w-16 h-10 rounded-lg overflow-hidden bg-slate-800 mr-4 flex-shrink-0 shadow-inner">
+                            <img src="${ch.image || 'https://placehold.co/100x60/1e293b/3b82f6?text=TV'}" class="w-full h-full object-cover">
+                            <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-bold text-sm text-white truncate">${ch.name}</h4>
+                            <p class="text-[10px] text-slate-400">Stream Online</p>
+                        </div>
+                        <i class="ph ph-play-circle text-2xl text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    `;
+                    card.onclick = () => {
+                        document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
+                        card.classList.add('active');
+                        document.getElementById('currentTitle').innerText = ch.name;
+                        player.src({ src: ch.url, type: ch.url.includes('m3u8') ? 'application/x-mpegURL' : 'video/mp4' });
+                        player.play();
+                    };
+                    list.appendChild(card);
+                });
+            });
+        }).catch(err => {
+            console.error("Firebase Error:", err);
+            alert("Error de conexión con el servidor.");
+        });
+    </script>
+</body>
+</html>
