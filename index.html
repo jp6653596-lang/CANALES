@@ -3,101 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Premium Stream Player</title>
+    <title>Stream Player Híbrido Pro</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
-    <!-- Tema Moderno para VideoJS -->
-    <link href="https://unpkg.com/@videojs/themes@1.0.1/dist/city/index.css" rel="stylesheet">
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
-        body { 
-            font-family: 'Inter', sans-serif; 
-            background-color: #020617; 
-            color: #f8fafc;
-            overflow: hidden;
-        }
-        .glass-sidebar {
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(12px);
-            border-right: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .video-container {
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-        }
-        .channel-card {
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            border: 1px solid transparent;
-        }
-        .channel-card:hover {
-            background: rgba(59, 130, 246, 0.1);
-            border-color: rgba(59, 130, 246, 0.4);
-            transform: translateX(4px);
-        }
-        .channel-card.active {
-            background: linear-gradient(90deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.05) 100%);
-            border-left: 4px solid #3b82f6;
-        }
-        .live-indicator {
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.5; }
-            100% { opacity: 1; }
-        }
-        /* Personalización de VideoJS */
-        .video-js.vjs-theme-city { font-size: 14px; width: 100%; height: 100% !important; }
-        .vjs-big-play-button { background-color: rgba(59, 130, 246, 0.8) !important; border: none !important; border-radius: 50% !important; width: 2em !important; height: 2em !important; line-height: 2em !important; margin-top: -1em !important; margin-left: -1em !important; }
+        body { font-family: 'Inter', sans-serif; background-color: #020617; color: #f8fafc; overflow: hidden; }
+        .glass-sidebar { background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(12px); border-right: 1px solid rgba(255, 255, 255, 0.1); }
+        .video-container { background: #000; position: relative; border-radius: 1rem; overflow: hidden; aspect-ratio: 16/9; width: 100%; border: 1px solid rgba(255,255,255,0.05); }
+        .channel-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; border-radius: 12px; margin-bottom: 8px; border: 1px solid transparent; }
+        .channel-card:hover { background: rgba(168, 85, 247, 0.1); transform: scale(1.02); }
+        .channel-card.active { background: rgba(168, 85, 247, 0.2); border-color: #a855f7; }
+        iframe, .video-js { width: 100%; height: 100% !important; border: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col md:flex-row h-screen">
+<body class="flex flex-col md:flex-row h-screen">
 
-    <!-- Sidebar con lista de canales -->
-    <aside class="w-full md:w-80 lg:w-96 glass-sidebar flex flex-col h-full z-20 overflow-hidden">
-        <div class="p-6 border-b border-white/10">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                    <i class="ph ph-broadcast text-2xl text-white"></i>
-                </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight">TV EN VIVO</h1>
-                    <p class="text-[10px] text-blue-400 font-semibold uppercase tracking-widest">Streaming HD</p>
-                </div>
-            </div>
+    <!-- Barra lateral -->
+    <aside class="w-full md:w-80 glass-sidebar flex flex-col h-full z-20">
+        <div class="p-8 border-b border-white/10 text-center">
+            <h1 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">CANALES EN VIVO</h1>
+            <p class="text-[10px] text-red-500 uppercase tracking-[0.2em] font-bold mt-1 animate-pulse italic">EN DIRECTO</p>
         </div>
-
-        <div id="channelsList" class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
-            <!-- Loader Skeleton -->
-            <div class="animate-pulse space-y-4">
-                <div class="h-16 bg-white/5 rounded-2xl"></div>
-                <div class="h-16 bg-white/5 rounded-2xl"></div>
-                <div class="h-16 bg-white/5 rounded-2xl"></div>
-            </div>
+        <div id="channelsList" class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+            <!-- Los canales se cargarán aquí -->
         </div>
-
-        <div class="p-4 bg-black/20 border-t border-white/5 text-[11px] text-slate-500 text-center">
-            &copy; 2024 Premium Player • Conexión Segura
+        <div class="p-4 bg-black/20 text-[10px] text-slate-500 text-center border-t border-white/5">
+            Soporta Twitch, YouTube y MediaMTX
         </div>
     </aside>
 
-    <!-- Área Principal del Reproductor -->
-    <main class="flex-1 bg-black flex flex-col relative overflow-hidden">
-        <!-- Header Info (Overlay) -->
-        <div class="absolute top-0 left-0 right-0 p-8 bg-gradient-to-b from-black/90 via-black/40 to-transparent z-10 transition-opacity duration-500 hover:opacity-100">
-            <div class="flex items-center gap-3 mb-2">
-                <span class="bg-red-600 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 live-indicator">
-                    <span class="w-1.5 h-1.5 bg-white rounded-full"></span> EN DIRECTO
-                </span>
-                <span id="currentCategory" class="text-xs text-white/60 font-medium">Categoría General</span>
+    <!-- Área del Reproductor -->
+    <main class="flex-1 flex flex-col items-center justify-center p-4 md:p-12 bg-slate-950 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 to-slate-950">
+        <div id="player-wrapper" class="w-full max-w-5xl video-container shadow-[0_0_50px_-12px_rgba(59,130,246,0.3)]">
+            <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 bg-slate-950 z-10">
+                <i class="ph ph-broadcast text-7xl mb-4 animate-pulse"></i>
+                <p class="font-medium tracking-wide italic">ESPERANDO SEÑAL...</p>
             </div>
-            <h2 id="currentTitle" class="text-2xl md:text-4xl font-bold text-white drop-shadow-md">Selecciona un canal para comenzar</h2>
-        </div>
+            
+            <!-- Contenedor para Embebidos (Twitch/YT) -->
+            <div id="iframe-container" class="hidden w-full h-full">
+                <iframe id="external-player" allowfullscreen="true" scrolling="no"></iframe>
+            </div>
 
-        <!-- Contenedor del Reproductor -->
-        <div class="flex-1 flex items-center justify-center p-0 md:p-4 lg:p-8">
-            <div class="w-full h-full max-w-6xl aspect-video video-container rounded-none md:rounded-3xl overflow-hidden bg-slate-900 flex items-center justify-center">
-                <video id="main-player" class="video-js vjs-big-play-centered vjs-theme-city"></video>
+            <!-- Contenedor para MediaMTX / HLS Directo -->
+            <div id="vjs-container" class="hidden w-full h-full">
+                <video id="main-player" class="video-js vjs-big-play-centered" controls playsinline preload="auto"></video>
+            </div>
+        </div>
+        
+        <!-- Información del canal debajo del video -->
+        <div id="player-info" class="mt-6 text-center opacity-0 transition-opacity duration-500">
+            <h2 id="view-title" class="text-3xl font-bold text-white tracking-tight">Nombre del Canal</h2>
+            <div class="flex items-center justify-center gap-2 mt-1">
+                <div class="w-2 h-2 bg-red-500 rounded-full animate-ping"></div>
+                <p class="text-slate-400 text-xs font-semibold uppercase tracking-[0.3em]">LIVE</p>
             </div>
         </div>
     </main>
@@ -123,51 +86,94 @@
         const auth = getAuth(app);
         const channelsCollection = collection(db, 'artifacts', 'canales-en-vivo-global', 'public', 'data', 'channels');
 
-        let player = videojs('main-player', {
-            fluid: true,
-            controls: true,
+        const vjsPlayer = videojs('main-player', {
             autoplay: false,
-            preload: 'auto'
+            controls: true,
+            responsive: true,
+            fluid: true
         });
+
+        let hlsInstance = null;
+
+        function switchChannel(url, name) {
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('player-info').style.opacity = '1';
+            document.getElementById('view-title').innerText = name;
+            
+            const iframeContainer = document.getElementById('iframe-container');
+            const vjsContainer = document.getElementById('vjs-container');
+            const externalPlayer = document.getElementById('external-player');
+
+            if (hlsInstance) {
+                hlsInstance.destroy();
+                hlsInstance = null;
+            }
+            
+            vjsPlayer.pause();
+            vjsPlayer.src([]);
+            
+            iframeContainer.classList.add('hidden');
+            vjsContainer.classList.add('hidden');
+            externalPlayer.src = "";
+
+            const parentDomain = window.location.hostname || "localhost";
+
+            if (url.includes('twitch.tv')) {
+                const channelName = url.split('/').filter(Boolean).pop();
+                iframeContainer.classList.remove('hidden');
+                externalPlayer.src = `https://player.twitch.tv/?channel=${channelName}&parent=${parentDomain}&autoplay=true&muted=false`;
+            } 
+            else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                let videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
+                iframeContainer.classList.remove('hidden');
+                externalPlayer.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+            } 
+            else if (url.includes('.m3u8')) {
+                vjsContainer.classList.remove('hidden');
+                const videoElement = document.getElementById('main-player_html5_api') || vjsPlayer.tech().el();
+
+                if (Hls.isSupported()) {
+                    hlsInstance = new Hls();
+                    hlsInstance.loadSource(url);
+                    hlsInstance.attachMedia(videoElement);
+                    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => vjsPlayer.play().catch(() => {}));
+                } 
+                else if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
+                    vjsPlayer.src({ src: url, type: 'application/x-mpegURL' });
+                }
+            }
+            else {
+                vjsContainer.classList.remove('hidden');
+                vjsPlayer.src({ src: url, type: 'video/mp4' });
+                vjsPlayer.play().catch(() => {});
+            }
+        }
 
         signInAnonymously(auth).then(() => {
             onSnapshot(channelsCollection, (snapshot) => {
                 const list = document.getElementById('channelsList');
                 list.innerHTML = '';
-                
-                if(snapshot.empty) {
-                    list.innerHTML = '<div class="text-center p-10 text-slate-500"><i class="ph ph-video-camera-slash text-4xl mb-2"></i><p>No hay canales activos</p></div>';
-                    return;
-                }
-
                 snapshot.forEach(doc => {
                     const ch = doc.data();
-                    const card = document.createElement('div');
-                    card.className = "channel-card group flex items-center p-3 rounded-2xl cursor-pointer bg-white/5";
-                    card.innerHTML = `
-                        <div class="relative w-16 h-10 rounded-lg overflow-hidden bg-slate-800 mr-4 flex-shrink-0 shadow-inner">
-                            <img src="${ch.image || 'https://placehold.co/100x60/1e293b/3b82f6?text=TV'}" class="w-full h-full object-cover">
-                            <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
+                    const div = document.createElement('div');
+                    div.className = "channel-card p-4 flex items-center gap-4 bg-white/5 shadow-sm";
+                    div.innerHTML = `
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                            <i class="ph-fill ph-monitor-play text-white text-xl"></i>
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <h4 class="font-bold text-sm text-white truncate">${ch.name}</h4>
-                            <p class="text-[10px] text-slate-400">Stream Online</p>
+                        <div class="truncate flex-1">
+                            <p class="font-bold text-sm text-white tracking-wide">${ch.name}</p>
+                            <p class="text-[10px] text-slate-400 font-medium">ONLINE</p>
                         </div>
-                        <i class="ph ph-play-circle text-2xl text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
                     `;
-                    card.onclick = () => {
+                    div.onclick = () => {
                         document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
-                        card.classList.add('active');
-                        document.getElementById('currentTitle').innerText = ch.name;
-                        player.src({ src: ch.url, type: ch.url.includes('m3u8') ? 'application/x-mpegURL' : 'video/mp4' });
-                        player.play();
+                        div.classList.add('active');
+                        switchChannel(ch.url, ch.name);
                     };
-                    list.appendChild(card);
+                    list.appendChild(div);
                 });
             });
-        }).catch(err => {
-            console.error("Firebase Error:", err);
-            alert("Error de conexión con el servidor.");
         });
     </script>
 </body>
