@@ -22,40 +22,35 @@
 </head>
 <body class="flex flex-col md:flex-row h-screen">
 
-    <!-- Barra lateral -->
     <aside class="w-full md:w-80 glass-sidebar flex flex-col h-full z-20">
         <div class="p-8 border-b border-white/10 text-center">
             <h1 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">CANALES EN VIVO</h1>
             <p class="text-[10px] text-red-500 uppercase tracking-[0.2em] font-bold mt-1 animate-pulse italic">EN DIRECTO</p>
         </div>
         <div id="channelsList" class="flex-1 overflow-y-auto p-4 custom-scrollbar">
-            <!-- Los canales se cargarán aquí -->
+            <!-- Cargando canales... -->
         </div>
         <div class="p-4 bg-black/20 text-[10px] text-slate-500 text-center border-t border-white/5">
-            Soporta Twitch, YouTube y MediaMTX
+            Conectado a: canales-en-vivo
         </div>
     </aside>
 
-    <!-- Área del Reproductor -->
-    <main class="flex-1 flex flex-col items-center justify-center p-4 md:p-12 bg-slate-950 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 to-slate-950">
-        <div id="player-wrapper" class="w-full max-w-5xl video-container shadow-[0_0_50px_-12px_rgba(59,130,246,0.3)]">
+    <main class="flex-1 flex flex-col items-center justify-center p-4 md:p-12 bg-slate-950">
+        <div id="player-wrapper" class="w-full max-w-5xl video-container shadow-2xl">
             <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 bg-slate-950 z-10">
                 <i class="ph ph-broadcast text-7xl mb-4 animate-pulse"></i>
-                <p class="font-medium tracking-wide italic">ESPERANDO SEÑAL...</p>
+                <p class="font-medium tracking-wide italic uppercase">Selecciona un canal</p>
             </div>
             
-            <!-- Contenedor para Embebidos (Twitch/YT) -->
             <div id="iframe-container" class="hidden w-full h-full">
                 <iframe id="external-player" allowfullscreen="true" scrolling="no"></iframe>
             </div>
 
-            <!-- Contenedor para MediaMTX / HLS Directo -->
             <div id="vjs-container" class="hidden w-full h-full">
                 <video id="main-player" class="video-js vjs-big-play-centered" controls playsinline preload="auto"></video>
             </div>
         </div>
         
-        <!-- Información del canal debajo del video -->
         <div id="player-info" class="mt-6 text-center opacity-0 transition-opacity duration-500">
             <h2 id="view-title" class="text-3xl font-bold text-white tracking-tight">Nombre del Canal</h2>
             <div class="flex items-center justify-center gap-2 mt-1">
@@ -77,22 +72,17 @@
             projectId: "canales-en-vivo",
             storageBucket: "canales-en-vivo.firebasestorage.app",
             messagingSenderId: "491686241270",
-            appId: "1:491686241270:web:2f6db6408a99af58aa1dd7",
-            measurementId: "G-TR9ECXNH70"
+            appId: "1:491686241270:web:2f6db6408a99af58aa1dd7"
         };
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
-        const channelsCollection = collection(db, 'artifacts', 'canales-en-vivo-global', 'public', 'data', 'channels');
+        
+        // Sincronizado con el Panel Administrador
+        const channelsCollection = collection(db, 'artifacts', 'canales-en-vivo', 'public', 'data', 'channels');
 
-        const vjsPlayer = videojs('main-player', {
-            autoplay: false,
-            controls: true,
-            responsive: true,
-            fluid: true
-        });
-
+        const vjsPlayer = videojs('main-player');
         let hlsInstance = null;
 
         function switchChannel(url, name) {
@@ -104,14 +94,9 @@
             const vjsContainer = document.getElementById('vjs-container');
             const externalPlayer = document.getElementById('external-player');
 
-            if (hlsInstance) {
-                hlsInstance.destroy();
-                hlsInstance = null;
-            }
-            
+            if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
             vjsPlayer.pause();
             vjsPlayer.src([]);
-            
             iframeContainer.classList.add('hidden');
             vjsContainer.classList.add('hidden');
             externalPlayer.src = "";
@@ -122,29 +107,13 @@
                 const channelName = url.split('/').filter(Boolean).pop();
                 iframeContainer.classList.remove('hidden');
                 externalPlayer.src = `https://player.twitch.tv/?channel=${channelName}&parent=${parentDomain}&autoplay=true&muted=false`;
-            } 
-            else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+            } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
                 let videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
                 iframeContainer.classList.remove('hidden');
                 externalPlayer.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
-            } 
-            else if (url.includes('.m3u8')) {
+            } else {
                 vjsContainer.classList.remove('hidden');
-                const videoElement = document.getElementById('main-player_html5_api') || vjsPlayer.tech().el();
-
-                if (Hls.isSupported()) {
-                    hlsInstance = new Hls();
-                    hlsInstance.loadSource(url);
-                    hlsInstance.attachMedia(videoElement);
-                    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => vjsPlayer.play().catch(() => {}));
-                } 
-                else if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
-                    vjsPlayer.src({ src: url, type: 'application/x-mpegURL' });
-                }
-            }
-            else {
-                vjsContainer.classList.remove('hidden');
-                vjsPlayer.src({ src: url, type: 'video/mp4' });
+                vjsPlayer.src({ src: url, type: url.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' });
                 vjsPlayer.play().catch(() => {});
             }
         }
@@ -153,17 +122,21 @@
             onSnapshot(channelsCollection, (snapshot) => {
                 const list = document.getElementById('channelsList');
                 list.innerHTML = '';
+                if (snapshot.empty) {
+                    list.innerHTML = '<p class="text-slate-500 text-xs text-center mt-10">No hay canales agregados.</p>';
+                    return;
+                }
                 snapshot.forEach(doc => {
                     const ch = doc.data();
                     const div = document.createElement('div');
-                    div.className = "channel-card p-4 flex items-center gap-4 bg-white/5 shadow-sm";
+                    div.className = "channel-card p-4 flex items-center gap-4 bg-white/5";
                     div.innerHTML = `
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                            <i class="ph-fill ph-monitor-play text-white text-xl"></i>
+                        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center">
+                            <i class="ph ph-video-camera text-white text-xl"></i>
                         </div>
                         <div class="truncate flex-1">
-                            <p class="font-bold text-sm text-white tracking-wide">${ch.name}</p>
-                            <p class="text-[10px] text-slate-400 font-medium">ONLINE</p>
+                            <p class="font-bold text-sm text-white">${ch.name}</p>
+                            <p class="text-[10px] text-green-400 font-medium">DISPONIBLE</p>
                         </div>
                     `;
                     div.onclick = () => {
